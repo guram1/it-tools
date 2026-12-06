@@ -11,14 +11,14 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OPS-BOX — Free Network & IT Tools Online</title>
-    <meta name="description" content="Free online IT utilities: Subnet Calculator, DNS Lookup, SSL Checker, Password Generator, MAC Lookup, and more. No signup required.">
+    <title>OPS-BOX — Free Network &amp; Security Tools for Engineers</title>
+    <meta name="description" content="Free network and security tools for engineers: subnet and VLSM, FortiGate CLI, ACL wildcards, tunnel MTU/MSS, post-quantum TLS/SSH, SSL and DMARC checks.">
     <meta name="keywords" content="IT tools, network tools, subnet calculator, DNS lookup, SSL checker, password generator, MAC address lookup, developer tools">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://ops-box.net/">
     
     <meta property="og:title" content="OPS-BOX — Free IT Tools">
-    <meta property="og:description" content="Free online IT utilities for network engineers and developers.">
+    <meta property="og:description" content="Free network and security tools for network engineers and security teams.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://ops-box.net/">
     <meta property="og:image" content="https://ops-box.net/og-image.png">
@@ -386,7 +386,6 @@
             <nav class="header-nav" id="site-nav" aria-label="Main">
                 <a href="/#network">Network</a>
                 <a href="/#security">Security</a>
-                <a href="/#developer">Developer</a>
                 <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
                 <a href="/tools/fortigate-cli-builder.html">FortiGate CLI</a>
                 <a href="/tools/post-quantum-checker.html">PQ Checker</a>
@@ -397,8 +396,8 @@
 
     <main>
         <section class="hero">
-            <h1>Free <span>IT Tools</span> for Professionals</h1>
-            <p>Network utilities, security tools, and developer helpers — no signup required. All tools run in your browser. Your data never leaves your machine.</p>
+            <h1>Free <span>Network &amp; Security</span> Tools for Engineers</h1>
+            <p>Subnetting, firewall and VPN configuration, DNS, certificates and post-quantum checks for network and security engineers. No signup; most tools run entirely in your browser.</p>
         </section>
         
         <div class="search-container">
@@ -619,6 +618,13 @@
                 <h2 class="category-title">Security Tools</h2>
             </div>
             <div class="tools-grid">
+                <a href="/tools/openssl-command-generator.html" class="tool-card" data-keywords="openssl command generator csr self signed certificate convert pem der pfx p12 inspect cheat sheet">
+                    <div class="tool-icon">🧰</div>
+                    <div class="tool-info">
+                        <div class="tool-name">OpenSSL Commands</div>
+                        <div class="tool-desc">Build openssl commands for certs &amp; keys</div>
+                    </div>
+                </a>
                 <a href="/tools/post-quantum-checker.html" class="tool-card" data-keywords="post-quantum pqc tls ml-kem kyber x25519mlkem768 quantum safe checker">
                     <div class="tool-icon">🛡️</div>
                     <div class="tool-info">
@@ -638,27 +644,6 @@
                     <div class="tool-info">
                         <div class="tool-name">Hash Generator</div>
                         <div class="tool-desc">MD5, SHA-256, SHA-512 hashes</div>
-                    </div>
-                </a>
-                <a href="/tools/uuid-generator.html" class="tool-card" data-keywords="uuid guid unique identifier">
-                    <div class="tool-icon">🆔</div>
-                    <div class="tool-info">
-                        <div class="tool-name">UUID Generator</div>
-                        <div class="tool-desc">Generate unique identifiers</div>
-                    </div>
-                </a>
-                <a href="/tools/jwt-decoder.html" class="tool-card" data-keywords="jwt decoder json web token verify hs256 rs256 debugger">
-                    <div class="tool-icon">🎫</div>
-                    <div class="tool-info">
-                        <div class="tool-name">JWT Decoder</div>
-                        <div class="tool-desc">Decode & verify JSON Web Tokens</div>
-                    </div>
-                </a>
-                <a href="/tools/jwt-generator.html" class="tool-card" data-keywords="jwt generator sign json web token hs256 rs256 create">
-                    <div class="tool-icon">🖋️</div>
-                    <div class="tool-info">
-                        <div class="tool-name">JWT Generator</div>
-                        <div class="tool-desc">Sign JWTs with HS256 or RS256</div>
                     </div>
                 </a>
                 <a href="/tools/bcrypt.html" class="tool-card" data-keywords="bcrypt hash verify password generator online cost factor">
@@ -706,13 +691,34 @@
             </div>
         </section>
 
-        <!-- Developer Tools -->
+        <!-- Developer utilities: kept for convenience, noindex (site focus is network + security, 2026-12-06) -->
         <section class="category" id="developer">
             <div class="category-header">
                 <span class="category-icon">💻</span>
-                <h2 class="category-title">Developer Tools</h2>
+                <h2 class="category-title">Developer Utilities</h2>
             </div>
             <div class="tools-grid">
+                <a href="/tools/jwt-generator.html" class="tool-card" data-keywords="jwt generator sign json web token hs256 rs256 create">
+                    <div class="tool-icon">🖋️</div>
+                    <div class="tool-info">
+                        <div class="tool-name">JWT Generator</div>
+                        <div class="tool-desc">Sign JWTs with HS256 or RS256</div>
+                    </div>
+                </a>
+                <a href="/tools/jwt-decoder.html" class="tool-card" data-keywords="jwt decoder json web token verify hs256 rs256 debugger">
+                    <div class="tool-icon">🎫</div>
+                    <div class="tool-info">
+                        <div class="tool-name">JWT Decoder</div>
+                        <div class="tool-desc">Decode & verify JSON Web Tokens</div>
+                    </div>
+                </a>
+                <a href="/tools/uuid-generator.html" class="tool-card" data-keywords="uuid guid unique identifier">
+                    <div class="tool-icon">🆔</div>
+                    <div class="tool-info">
+                        <div class="tool-name">UUID Generator</div>
+                        <div class="tool-desc">Generate unique identifiers</div>
+                    </div>
+                </a>
                 <a href="/tools/json-formatter.html" class="tool-card" data-keywords="json format beautify validate minify">
                     <div class="tool-icon">{ }</div>
                     <div class="tool-info">
@@ -776,28 +782,21 @@
                         <div class="tool-desc">Octal ↔ symbolic file permissions</div>
                     </div>
                 </a>
-                <a href="/tools/openssl-command-generator.html" class="tool-card" data-keywords="openssl command generator csr self signed certificate convert pem der pfx p12 inspect cheat sheet">
-                    <div class="tool-icon">🧰</div>
-                    <div class="tool-info">
-                        <div class="tool-name">OpenSSL Commands</div>
-                        <div class="tool-desc">Build openssl commands for certs &amp; keys</div>
-                    </div>
-                </a>
             </div>
         </section>
 
         <!-- Why OPS-BOX Section -->
         <section class="seo-content" style="margin-top: 3rem;">
             <h2>Why OPS-BOX?</h2>
-            <p>OPS-BOX is a curated collection of <strong>36 free IT tools</strong> built specifically for network engineers, system administrators, security professionals, and software developers. Every tool is designed to solve a real-world problem quickly and privately — no account creation, no data collection, no hidden costs.</p>
+            <p>OPS-BOX is a focused toolkit of <strong>24 free network and security tools</strong> for network engineers, firewall administrators and security teams, built by a working network engineer who manages FortiGate firewalls and enterprise Wi-Fi. Each tool solves a task that comes up in real operations work, with worked examples and the vendor or RFC detail behind the result.</p>
 
             <h3>Privacy-First Architecture</h3>
-            <p>Unlike many online tools that process your data on remote servers, OPS-BOX tools run entirely in your web browser using client-side JavaScript. When you generate a password, calculate a subnet, or format JSON, your data never leaves your machine. For tools that require external data (like DNS lookups or SSL checks), we query trusted public APIs and transmit only the domain name or IP address you explicitly enter — never any personal information.</p>
+            <p>Most tools run entirely in your browser: subnet maths, ACL and CLI generation, CSR creation and certificate decoding never leave your machine. Tools that must query the internet (DNS, SSL, SPF/DMARC, post-quantum and SSH checks) send only the hostname or IP address you enter, to public resolvers or to our own check function, and nothing is stored.</p>
 
             <h3>What Tools Are Available?</h3>
-            <p><strong>Network Tools</strong> cover the essentials of IP networking: an advanced <a href="/tools/subnet-calculator.html">Subnet Calculator</a> with VLSM planning and subnet splitting, <a href="/tools/dns-lookup.html">DNS Lookup</a> supporting all record types (A, AAAA, MX, TXT, NS, CNAME, SOA), a <a href="/tools/subdomain-finder.html">Subdomain Finder</a> for subdomain enumeration and reconnaissance, an <a href="/tools/ssl-checker.html">SSL Certificate Checker</a> for monitoring certificate expiry and chain validation, <a href="/tools/ip-location.html">IP Geolocation</a> with ASN and ISP data, and <a href="/tools/mac-vendor-lookup.html">MAC address tools</a> for vendor lookup and format conversion.</p>
-            <p><strong>Security Tools</strong> include a cryptographically secure <a href="/tools/password-generator.html">Password Generator</a> that uses the Web Crypto API (<code>crypto.getRandomValues()</code>) with customizable length, character sets, and bulk generation. The <a href="/tools/hash-generator.html">Hash Generator</a> computes SHA-1, SHA-256, and SHA-512 hashes instantly. And the <a href="/tools/uuid-generator.html">UUID Generator</a> creates unique identifiers for databases, APIs, and distributed systems.</p>
-            <p><strong>Developer Tools</strong> round out the toolkit with a <a href="/tools/json-formatter.html">JSON Formatter</a> that beautifies, minifies, and validates JSON with syntax error detection, a <a href="/tools/base64-encoder.html">Base64 Encoder/Decoder</a>, and a <a href="/tools/wifi-qr-generator.html">WiFi QR Code Generator</a> for easy network sharing.</p>
+            <p><strong>Network engineering:</strong> a <a href="/tools/subnet-calculator.html">Subnet Calculator</a> with VLSM planning, an <a href="/tools/ipv6-subnet-calculator.html">IPv6 Subnet Calculator</a>, a <a href="/tools/cidr-aggregator.html">CIDR Aggregator</a> for firewall and route lists, a <a href="/tools/wildcard-acl-generator.html">Wildcard Mask &amp; ACL Generator</a>, a <a href="/tools/mtu-mss-calculator.html">Tunnel MTU &amp; MSS Calculator</a> for IPsec, GRE and VXLAN, a <a href="/tools/fortigate-cli-builder.html">FortiGate CLI Builder</a>, <a href="/tools/bgp-asn-lookup.html">BGP ASN Lookup</a>, <a href="/tools/dns-lookup.html">DNS Lookup</a>, <a href="/tools/subdomain-finder.html">Subdomain Finder</a>, <a href="/tools/ip-location.html">IP Location</a> and <a href="/tools/mac-vendor-lookup.html">MAC vendor lookup</a>.</p>
+            <p><strong>Security and TLS:</strong> a <a href="/tools/post-quantum-checker.html">Post-Quantum TLS &amp; SSH Checker</a>, an <a href="/tools/ssl-checker.html">SSL Certificate Checker</a>, an <a href="/tools/email-dns-checker.html">SPF, DKIM &amp; DMARC Checker</a>, PKI tools (<a href="/tools/csr-generator.html">CSR Generator</a>, <a href="/tools/csr-decoder.html">CSR Decoder</a>, <a href="/tools/certificate-decoder.html">Certificate Decoder</a>, <a href="/tools/openssl-command-generator.html">OpenSSL Command Generator</a>) and crypto helpers such as a <a href="/tools/password-generator.html">Password Generator</a>, <a href="/tools/totp-generator.html">TOTP</a>, <a href="/tools/hmac-generator.html">HMAC</a> and <a href="/tools/bcrypt.html">bcrypt</a>.</p>
+            <p>A small set of <strong>developer utilities</strong> (JSON, Base64, regex, cron, JWT and similar) is kept at the bottom of the page for convenience.</p>
 
             <h3>Built for Speed</h3>
             <p>OPS-BOX loads in milliseconds because we use vanilla HTML, CSS, and JavaScript — no heavy frameworks, no unnecessary dependencies. The site works reliably across all modern browsers and can even function offline once cached. Performance is not an afterthought; it's a core design principle.</p>
@@ -840,7 +839,7 @@
                 <a href="/tools/http-status-codes.html">HTTP Status Codes</a>
             </div>
             <div class="footer-section">
-                <h3>Developer</h3>
+                <h3>Developer Utilities</h3>
                 <a href="/tools/json-formatter.html">JSON Formatter</a>
                 <a href="/tools/regex-tester.html">Regex Tester</a>
                 <a href="/tools/jwt-decoder.html">JWT Decoder</a>

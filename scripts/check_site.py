@@ -102,11 +102,14 @@ for f in pages:
 # sitemap
 sm = open('sitemap.xml', encoding='utf-8').read()
 locs = set(re.findall(r'<loc>([^<]+)</loc>', sm))
-expected = {url_for(p) for p in pages if p != '404.html'}
+# Pages marked <meta name="robots" content="noindex..."> must NOT be in the sitemap (site focus: network + security).
+noindex = {url_for(p) for p in pages
+           if re.search(r'<meta name="robots" content="noindex', open(p, encoding='utf-8').read())}
+expected = {url_for(p) for p in pages if p != '404.html'} - noindex
 for u in sorted(expected - locs):
     errors.append(f'sitemap.xml: missing {u}')
 for u in sorted(locs - expected):
-    errors.append(f'sitemap.xml: {u} has no page')
+    errors.append(f'sitemap.xml: {u} has no page' if u not in noindex else f'sitemap.xml: {u} is noindex but listed')
 
 for w in warnings:
     print('WARN ', w)
