@@ -118,6 +118,13 @@
         .pill.info { color: var(--info); border-color: rgba(59,130,246,.4); background: rgba(59,130,246,.1); }
         .pq-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
         .pq-bulk { margin-top: 2rem; }
+        .pq-advice { margin-top: 1rem; border: 1px solid rgba(245,158,11,.35); background: rgba(245,158,11,.06); border-radius: 12px; padding: 1rem 1.25rem; }
+        .pq-advice h3 { font-size: 1rem; margin-bottom: 0.5rem; }
+        .pq-advice ol { margin: 0 0 0 1.2rem; color: var(--text-secondary); font-size: 0.9rem; }
+        .pq-advice li { margin-bottom: 0.45rem; }
+        .pq-advice pre { background: var(--bg-primary, #0b0f14); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.7rem; margin-top: 0.3rem; overflow-x: auto; font-size: 0.78rem; white-space: pre; }
+        .pq-brief { border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.5rem; background: var(--bg-secondary); }
+        .pq-brief li { margin-bottom: 0.4rem; }
         .pq-bulk textarea { min-height: 110px; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
         .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
         @media (max-width: 760px) { .pq-form { grid-template-columns: 1fr; } }
@@ -199,6 +206,18 @@
         </div>
 
         <section class="seo-content">
+            <div class="pq-brief">
+                <h2>Post-quantum in brief: what NSA and NIST say (December 2026)</h2>
+                <ul>
+                    <li><strong>NSA (CNSA 2.0)</strong> requires these algorithms for US national security systems: <strong>ML-KEM-1024</strong> for key exchange, <strong>ML-DSA-87</strong> for signatures, <strong>AES-256</strong>, <strong>SHA-384/512</strong>, and LMS or XMSS for signing firmware. Other organisations can use it as guidance.</li>
+                    <li><strong>NSA deadlines:</strong> new national-security purchases must be CNSA 2.0 from <strong>1 January 2027</strong>. Equipment that cannot support it must be retired by <strong>31 December 2030</strong>. CNSA 2.0 is mandatory by <strong>31 December 2031</strong>.</li>
+                    <li><strong>NSA advisory of 1 December 2026</strong> (<em>Immediate Actions to Push Toward Post-Quantum</em>): inventory where you use cryptography, move TLS to <strong>TLS 1.3</strong> with post-quantum settings turned on (hybrids per <strong>RFC 10024</strong>), remove weak curves and DH groups, update firmware, and isolate whatever cannot be upgraded yet.</li>
+                    <li><strong>NIST IR 8547</strong> (final, October 2026): RSA, ECDSA, EdDSA and (EC)DH are <strong>deprecated after 2030</strong> and <strong>disallowed after 2035</strong>. NIST recommends <strong>ML-KEM-768</strong> as the default parameter set. US federal high-impact systems must use post-quantum key exchange by <strong>31 December 2030</strong> and support TLS 1.3 by <strong>2 January 2030</strong>.</li>
+                    <li><strong>What this means for a website:</strong> the browser default <code>X25519MLKEM768</code> matches NIST's default and is enough for most sites. Systems that must meet CNSA 2.0 need ML-KEM-1024, for example <code>SecP384r1MLKEM1024</code>. The checker tests both.</li>
+                </ul>
+                <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.5rem;">Sources: <a href="https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_TOWARD_PQC.PDF" target="_blank" rel="noopener">NSA advisory, Dec 2026</a> · <a href="https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0__FAQ_v2.2.PDF" target="_blank" rel="noopener">NSA CNSA 2.0 FAQ v2.2, Oct 2026</a> · <a href="https://csrc.nist.gov/pubs/ir/8547/final" target="_blank" rel="noopener">NIST IR 8547 final</a></p>
+            </div>
+
             <h2>What this checker does</h2>
             <p>TLS 1.3 agrees on a session key with an ephemeral key exchange, normally X25519 or ECDH over P-256. A large quantum computer running Shor's algorithm could recover those keys from a recorded handshake, so traffic captured today could be decrypted years later. This is the <strong>harvest now, decrypt later</strong> threat. Post-quantum TLS adds <strong>ML-KEM</strong> (FIPS 203, formerly Kyber) to the key exchange. The deployed form is a <em>hybrid</em>: the session key depends on both X25519 and ML-KEM-768, so the connection stays secure as long as either one holds.</p>
             <p>A browser cannot see which key-exchange group another server picks, so the check runs server-side. It opens raw TCP connections to the host and sends TLS 1.3 ClientHello messages, each offering a single key share, then reads the server's first reply:</p>
@@ -325,6 +344,57 @@
             return `<tr><td><code>${esc(name)}</code></td><td>${pill}</td><td>${note}</td><td>${g.ms != null ? g.ms + ' ms' : ''}</td></tr>`;
         }
 
+        // Remediation advice for hosts that are not (fully) post-quantum.
+        function adviceTls(d) {
+            const host = esc(d.host), port = esc(d.port);
+            const verify = `<li>Check the result from your own machine (needs OpenSSL 3.5 or later):<pre>openssl s_client -connect ${host}:${port} -servername ${host} -groups X25519MLKEM768 &lt;/dev/null 2&gt;&amp;1 | grep "Negotiated TLS1.3 group"</pre></li>`;
+            const upgrade = `<li><strong>Upgrade the TLS stack.</strong> Post-quantum key exchange is on by default in OpenSSL 3.5+ (and in nginx or Apache built against it), Caddy 2.10+, Go 1.24+, Traefik 3.4.2+ and FortiOS 7.6.5+. On Linux this usually means a distribution release that ships OpenSSL 3.5 or later.</li>`;
+            const config = `<li><strong>Put the hybrid first</strong> if you set the group list yourself:<pre># nginx
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+
+# Apache (mod_ssl)
+SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:P-256</pre></li>`;
+            const front = `<li><strong>Can't upgrade the server?</strong> Put a PQ-capable reverse proxy or CDN in front of it, such as Cloudflare or nginx built with OpenSSL 3.5+. Visitors then get post-quantum TLS to the proxy.</li>`;
+            const risk = `<li><strong>Watch for old middleboxes.</strong> The ML-KEM key share makes the ClientHello about 1.2 KB larger, so it no longer fits in one packet. Old firewalls or load balancers that expect one packet can drop it. Test from outside after the change.</li>`;
+            const cnsa = `<li>Need <strong>NSA CNSA 2.0</strong>? Also enable <code>SecP384r1MLKEM1024</code> (ML-KEM-1024).</li>`;
+            let title, items;
+            if (d.verdict === 'no-tls13') {
+                title = 'How to fix: enable TLS 1.3 first';
+                items = `<li><strong>Turn on TLS 1.3.</strong> Post-quantum key exchange exists only in TLS 1.3, and the NSA advisory of December 2026 lists TLS 1.3 as a first step.</li>${upgrade}${config}${front}${verify}`;
+            } else if (d.verdict === 'classical') {
+                title = 'How to add post-quantum TLS';
+                items = `${upgrade}${config}${front}${risk}${cnsa}${verify}`;
+            } else if (d.verdict === 'pq-partial') {
+                title = 'How to fix: prefer the hybrid group';
+                items = `<li>The server supports post-quantum groups but picks <code>${esc((d.browserProbe || {}).group || 'x25519')}</code> when a browser also offers X25519. <strong>Move <code>X25519MLKEM768</code> to the front</strong> of the server's group list:</li>${config.replace('<li><strong>Put the hybrid first</strong> if you set the group list yourself:', '<li>')}${verify}`;
+            } else if (d.verdict === 'legacy-kyber') {
+                title = 'How to fix: replace the Kyber draft';
+                items = `<li><code>X25519Kyber768Draft00</code> is a pre-standard version of Kyber. IANA marks it obsolete, and current browsers no longer send it. <strong>Upgrade to a library that supports the standard <code>X25519MLKEM768</code></strong>.</li>${upgrade}${verify}`;
+            } else return '';
+            return `<div class="pq-advice"><h3>${title}</h3><ol>${items}</ol></div>`;
+        }
+
+        function adviceSsh(d) {
+            const host = esc(String(d.host).includes(':') ? '[' + d.host + ']' : d.host), port = esc(d.port);
+            const ml = (d.kex || []).some(k => /mlkem/i.test(k));
+            const pq = (d.pqKex || []).filter(k => !/sntrup4591761/i.test(k)).length > 0;
+            if (d.verdict === 'unreachable' || ml) return '';
+            const upgrade = `<li><strong>Upgrade OpenSSH to 9.9 or later.</strong> 9.9 added <code>mlkem768x25519-sha256</code>, and 10.0 made it the default. Check what your build supports with <code>ssh -Q kex | grep mlkem</code>.</li>`;
+            const cfg = `<li>If <code>sshd_config</code> sets <code>KexAlgorithms</code>, put the post-quantum methods first. Then run <code>sshd -t</code> and reload sshd, keeping your current session open until a new login works:<pre>KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com,curve25519-sha256</pre></li>`;
+            const verify = `<li>Check it from a client running OpenSSH 10 or later:<pre>ssh -vv -p ${port} user@${host} 2&gt;&amp;1 | grep "kex: algorithm"</pre></li>`;
+            const appliance = `<li>Network devices (firewalls, switches): look for a firmware release that lists ML-KEM for SSH. Until then, allow SSH management only from a management network or VPN.</li>`;
+            let title, items;
+            if (pq) {
+                title = 'Recommended: move to ML-KEM';
+                items = `<li>This server is already post-quantum through <code>sntrup761x25519</code>. NIST, and NSA CNSA 2.0, standardise on <strong>ML-KEM</strong>, so plan the upgrade.</li>${upgrade}${cfg}${verify}`;
+            } else {
+                title = d.verdict === 'legacy-kyber' ? 'How to fix: the only PQ method offered is obsolete' : 'How to add post-quantum SSH';
+                items = `${upgrade}${cfg}${appliance}${verify}`;
+            }
+            return `<div class="pq-advice"><h3>${title}</h3><ol>${items}</ol></div>`;
+        }
+
         function renderSsh(d, v) {
             let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(String(d.host).includes(':') ? '[' + d.host + ']' : d.host)}:${esc(d.port)} (SSH) — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
             html += `<div class="pq-meta">Resolved: ${esc((d.ips || []).slice(0, 4).join(', '))} · Checked ${esc(new Date(d.checkedAt).toLocaleString())}</div></div></div>`;
@@ -340,6 +410,7 @@
             } else if (d.banner) {
                 html += `<div class="pq-meta">Banner: <code>${esc(d.banner)}</code></div>`;
             }
+            html += adviceSsh(d);
             html += `<div class="pq-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="copyShareLink()">Copy share link</button>${d.kex ? '<button type="button" class="btn btn-secondary btn-sm" id="copyJson">Copy JSON</button>' : ''}</div>`;
             return html;
         }
@@ -359,6 +430,7 @@
                 PQ_KEX.forEach(n => { html += groupRow(n, d.groups[n], d.verdict !== 'unreachable'); });
                 html += '</tbody></table></div>';
             }
+            html += adviceTls(d);
             html += `<div class="pq-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="copyShareLink()">Copy share link</button>${d.groups ? '<button type="button" class="btn btn-secondary btn-sm" id="copyJson">Copy JSON</button>' : ''}</div>`;
             return html;
         }
