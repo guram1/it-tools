@@ -162,8 +162,8 @@
 
             <form id="pqForm" class="pq-form" autocomplete="off">
                 <div class="form-group">
-                    <label class="form-label" for="hostInput">Hostname or URL</label>
-                    <input id="hostInput" class="form-input" type="text" placeholder="www.google.com" spellcheck="false" autocapitalize="off">
+                    <label class="form-label" for="hostInput">Hostname, URL or IP (SSH)</label>
+                    <input id="hostInput" class="form-input" type="text" placeholder="www.google.com or 203.0.113.10 for SSH" spellcheck="false" autocapitalize="off">
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="portInput">Port</label>
@@ -191,7 +191,7 @@
 
             <div class="pq-bulk">
                 <h2 style="font-size:1.1rem;margin-bottom:0.5rem;">Check several hosts</h2>
-                <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.5rem;">One host per line, up to 10. Use <code>host:port</code> for non-443 ports, e.g. <code>git.example.com:22</code> for SSH.</p>
+                <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.5rem;">One host per line, up to 10. Use <code>host:port</code> for non-443 ports, e.g. <code>git.example.com:22</code> or an IP address such as <code>159.69.253.15</code> for SSH (IPv6: <code>[2001:db8::1]:22</code>).</p>
                 <textarea id="bulkInput" class="form-input" aria-label="Hosts to check, one per line" placeholder="www.google.com&#10;github.com&#10;vpn.example.com:10443"></textarea>
                 <div class="pq-actions"><button type="button" class="btn btn-secondary" id="bulkBtn">Check all</button></div>
                 <div id="bulkResult"></div>
@@ -222,7 +222,7 @@
             <p>When we tested on 6 December 2026, <code>www.google.com</code> selected X25519MLKEM768 for the browser-style probe and also accepted pure MLKEM1024. <code>www.amazon.com</code> accepted X25519MLKEM768 and SecP256r1MLKEM768. <code>github.com</code> answered with x25519 only, so its visitors were not getting a post-quantum connection. Results change as operators upgrade; run the check again for the current state.</p>
 
             <h3>SSH servers (port 22)</h3>
-            <p>Pick port 22 or 2222 to test an SSH server. SSH works differently from TLS: right after the version banner the server sends an unencrypted <code>SSH_MSG_KEXINIT</code> message that lists every key-exchange method it accepts, so one connection shows the full list. The checker reads that message and disconnects without logging in. RFC 4253 §7.1 says the first method on the <em>client's</em> list that the server also supports is used, so a server that offers a post-quantum method gets it from any client that prefers it.</p>
+            <p>Pick port 22 or 2222 to test an SSH server, by hostname or by public IP address (IPv4 or IPv6; private and reserved ranges are refused). IP addresses are accepted for SSH only: TLS servers pick their certificate and settings by hostname (SNI), so a TLS test by IP can differ from what visitors get. SSH works differently from TLS: right after the version banner the server sends an unencrypted <code>SSH_MSG_KEXINIT</code> message that lists every key-exchange method it accepts, so one connection shows the full list. The checker reads that message and disconnects without logging in. RFC 4253 §7.1 says the first method on the <em>client's</em> list that the server also supports is used, so a server that offers a post-quantum method gets it from any client that prefers it.</p>
             <ul>
                 <li><code>mlkem768x25519-sha256</code>: ML-KEM-768 + X25519. Added in OpenSSH 9.9 and the default since OpenSSH 10.0.</li>
                 <li><code>sntrup761x25519-sha512</code> (also <code>@openssh.com</code>): Streamlined NTRU Prime + X25519, the OpenSSH default from 9.0 until 10.0. Post-quantum, but not the NIST-standard algorithm.</li>
@@ -293,11 +293,16 @@
             unreachable:   { cls: 'info', icon: '?', title: 'Could not connect', pill: 'Unreachable' },
         };
 
+        const SSH_PORTS = ['22', '2222'];
+        const isIp = h => /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || (h.includes(':') && /^[0-9a-f:]+$/.test(h));
         function splitHost(raw, defPort) {
-            let h = String(raw || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '');
+            let h = String(raw || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^[^@/]*@/, '').replace(/[/?#].*$/, '');
             let port = defPort;
-            const m = h.match(/^([^:]+):(\d{1,5})$/);
-            if (m) { h = m[1]; port = m[2]; }
+            const b = h.match(/^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/);
+            if (b) { h = b[1]; if (b[2]) port = b[2]; }
+            else { const m = h.match(/^([^:]+):(\d{1,5})$/); if (m) { h = m[1]; port = m[2]; } }
+            // IP addresses are checked over SSH only, so default them to port 22.
+            if (isIp(h) && !SSH_PORTS.includes(String(port))) port = '22';
             return { host: h, port: String(port) };
         }
 
@@ -321,7 +326,7 @@
         }
 
         function renderSsh(d, v) {
-            let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(d.host)}:${esc(d.port)} (SSH) — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
+            let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(String(d.host).includes(':') ? '[' + d.host + ']' : d.host)}:${esc(d.port)} (SSH) — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
             html += `<div class="pq-meta">Resolved: ${esc((d.ips || []).slice(0, 4).join(', '))} · Checked ${esc(new Date(d.checkedAt).toLocaleString())}</div></div></div>`;
             if (d.kex) {
                 const li = (arr, hl) => (arr || []).map(k => `<code>${esc(k)}</code>${hl && SSH_PQ_RE.test(k) ? (/sntrup4591761/i.test(k) ? ' <span class="pill warn">PQ, obsolete</span>' : ' <span class="pill ok">PQ</span>') : ''}`).join('<br>');

@@ -293,7 +293,8 @@ async function sshCheck(host, port, ips, checkedAt) {
     const ms = Date.now() - t0;
     const base = { host, port, ips, checkedAt, protocol: 'ssh', method: 'probe', ms };
     if (res.error && !res.kex) {
-        return { ...base, banner: res.banner || null, verdict: 'unreachable', summary: `Could not read the SSH key-exchange offer from ${host}:${port} (${res.error}).` };
+        const hp = host.includes(':') ? `[${host}]:${port}` : `${host}:${port}`;
+        return { ...base, banner: res.banner || null, verdict: 'unreachable', summary: `Could not read the SSH key-exchange offer from ${hp} (${res.error}).` };
     }
     const pqKex = res.kex.filter(k => SSH_PQ_RE.test(k));
     const mlkem = pqKex.filter(k => /mlkem/i.test(k));
@@ -324,21 +325,46 @@ const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj,
 
 function cleanHost(input) {
     let h = String(input || '').trim().toLowerCase();
-    h = h.replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '');
-    let port = 443;
+    h = h.replace(/^[a-z]+:\/\//, '').replace(/^[^@/]*@/, '').replace(/[/?#].*$/, '');
+    let port = null;
+    const b = h.match(/^\[([0-9a-f:.]+)\](?::(\d{1,5}))?$/);     // [IPv6] or [IPv6]:port
+    if (b) return { host: b[1], port: b[2] ? Number(b[2]) : null };
     const m = h.match(/^(.*):(\d{1,5})$/);
     if (m && !m[1].includes(':')) { h = m[1]; port = Number(m[2]); }
     h = h.replace(/\.$/, '');
     return { host: h, port };
 }
 
+// ---------- IP literals (SSH only) ----------
+const isIPv4 = s => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/.test(s);
+function isIPv6(s) {
+    if (!/^[0-9a-f:]+$/.test(s) || !s.includes(':') || (s.match(/::/g) || []).length > 1) return false;
+    const groups = s.split(':');
+    if (s.includes('::')) return groups.length <= 8 && groups.every(g => g.length <= 4);
+    return groups.length === 8 && groups.every(g => g.length >= 1 && g.length <= 4);
+}
+// Non-public ranges (RFC 6890 special-purpose registries). Cloudflare also refuses these, but we
+// reject them up front with a clear message.
+const V4_PRIVATE = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24',
+    '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4'];
+const V6_PRIVATE = ['::/8', '64:ff9b::/96', '100::/64', '2001:db8::/32', 'fc00::/7', 'fe80::/10', 'ff00::/8'];
+const isPublicIp = ip => isIPv4(ip) ? !V4_PRIVATE.some(c => v4InCidr(ip, c)) : !V6_PRIVATE.some(c => v6InCidr(ip, c));
+
 export async function onRequestGet({ request, waitUntil }) {
     const url = new URL(request.url);
     const parsed = cleanHost(url.searchParams.get('host'));
     const host = parsed.host;
-    const port = Number(url.searchParams.get('port') || parsed.port);
-    if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(host)) {
-        return json({ error: 'Enter a public hostname such as example.com (IP addresses are not accepted).' }, 400, { 'cache-control': 'no-store' });
+    const port = Number(parsed.port || url.searchParams.get('port') || 443);
+    const ipLiteral = isIPv4(host) || isIPv6(host);
+    if (ipLiteral) {
+        if (!SSH_PORTS.includes(port)) {
+            return json({ error: 'IP addresses can be checked on SSH ports (22, 2222) only. For TLS, enter the hostname: servers choose the certificate and settings by name (SNI).' }, 400, { 'cache-control': 'no-store' });
+        }
+        if (!isPublicIp(host)) {
+            return json({ error: `${host} is a private, reserved or documentation address. Only public IP addresses can be checked from the internet.` }, 400, { 'cache-control': 'no-store' });
+        }
+    } else if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(host)) {
+        return json({ error: 'Enter a public hostname such as example.com, or a public IP address for SSH (port 22).' }, 400, { 'cache-control': 'no-store' });
     }
     if (!ALLOWED_PORTS.includes(port) && !SSH_PORTS.includes(port)) {
         return json({ error: `Port ${port} is not allowed. Use one of the TLS ports (${ALLOWED_PORTS.join(', ')}) or an SSH port (${SSH_PORTS.join(', ')}).` }, 400, { 'cache-control': 'no-store' });
@@ -349,7 +375,7 @@ export async function onRequestGet({ request, waitUntil }) {
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
 
-    const dns = await resolve(host).catch(() => null);
+    const dns = ipLiteral ? { v4: isIPv4(host) ? [host] : [], v6: isIPv6(host) ? [host] : [] } : await resolve(host).catch(() => null);
     if (!dns || (!dns.v4.length && !dns.v6.length)) {
         return json({ host, port, error: dns && dns.status === 3 ? 'Domain does not exist (NXDOMAIN).' : 'No A/AAAA record found.' }, 200, { 'cache-control': 'no-store' });
     }
@@ -358,7 +384,7 @@ export async function onRequestGet({ request, waitUntil }) {
 
     if (SSH_PORTS.includes(port)) {
         if (ips.some(isCloudflare)) {
-            return json({ host, port, ips, checkedAt, protocol: 'ssh', verdict: 'unreachable', summary: `${host} resolves to a Cloudflare address. Cloudflare does not let this checker open connections to its own IP ranges, so SSH on port ${port} could not be tested. If SSH is proxied through Cloudflare (Spectrum), test the origin server's hostname instead.` }, 200, { 'cache-control': 'no-store' });
+            return json({ host, port, ips, checkedAt, protocol: 'ssh', verdict: 'unreachable', summary: `${host} ${ipLiteral ? 'is' : 'resolves to'} a Cloudflare address. Cloudflare does not let this checker open connections to its own IP ranges, so SSH on port ${port} could not be tested. If SSH is proxied through Cloudflare (Spectrum), test the origin server's hostname instead.` }, 200, { 'cache-control': 'no-store' });
         }
         const out = await sshCheck(host, port, ips, checkedAt);
         if (out.verdict === 'unreachable') return json(out, 200, { 'cache-control': 'no-store' });
