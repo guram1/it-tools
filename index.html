@@ -376,7 +376,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preload" href="/fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/css/base.css?v=20261122">
+    <link rel="stylesheet" href="/css/base.css?v=20261206">
 </head>
 <body>
     <header>
@@ -388,7 +388,8 @@
                 <a href="/#security">Security</a>
                 <a href="/#developer">Developer</a>
                 <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
-                <a href="/tools/mac-vendor-lookup.html">MAC Lookup</a>
+                <a href="/tools/fortigate-cli-builder.html">FortiGate CLI</a>
+                <a href="/tools/post-quantum-checker.html">PQ Checker</a>
                 <a href="/about.html">About</a>
             </nav>
         </div>
@@ -456,6 +457,48 @@
                     <div class="tool-info">
                         <div class="tool-name">Tunnel MTU & MSS</div>
                         <div class="tool-desc">IPsec/GRE/VXLAN overhead</div>
+                    </div>
+                </a>
+                            <a href="/tools/fortigate-cli-builder.html" class="tool-card" data-keywords="fortigate cli">
+                    <div class="tool-icon">🛡️</div>
+                    <div class="tool-info">
+                        <div class="tool-name">FortiGate CLI Builder</div>
+                        <div class="tool-desc">Policies, VIPs, IPsec VPN config</div>
+                    </div>
+                </a>
+                <a href="/tools/wildcard-acl-generator.html" class="tool-card" data-keywords="wildcard acl">
+                    <div class="tool-icon">🎭</div>
+                    <div class="tool-info">
+                        <div class="tool-name">Wildcard Mask &amp; ACL</div>
+                        <div class="tool-desc">Cisco ACL / OSPF wildcard masks</div>
+                    </div>
+                </a>
+                <a href="/tools/post-quantum-checker.html" class="tool-card" data-keywords="post-quantum">
+                    <div class="tool-icon">🛡️</div>
+                    <div class="tool-info">
+                        <div class="tool-name">Post-Quantum Checker</div>
+                        <div class="tool-desc">ML-KEM support for TLS &amp; SSH</div>
+                    </div>
+                </a>
+                <a href="/tools/email-dns-checker.html" class="tool-card" data-keywords="spf dmarc">
+                    <div class="tool-icon">✉️</div>
+                    <div class="tool-info">
+                        <div class="tool-name">SPF, DKIM &amp; DMARC</div>
+                        <div class="tool-desc">Audit email DNS records</div>
+                    </div>
+                </a>
+                <a href="/tools/ssl-checker.html" class="tool-card" data-keywords="ssl tls">
+                    <div class="tool-icon">🔒</div>
+                    <div class="tool-info">
+                        <div class="tool-name">SSL Checker</div>
+                        <div class="tool-desc">Certificate expiry &amp; chain</div>
+                    </div>
+                </a>
+                <a href="/tools/subdomain-finder.html" class="tool-card" data-keywords="subdomain">
+                    <div class="tool-icon">🔍</div>
+                    <div class="tool-info">
+                        <div class="tool-name">Subdomain Finder</div>
+                        <div class="tool-desc">Subdomain discovery &amp; DNS recon</div>
                     </div>
                 </a>
             </div>
@@ -768,18 +811,45 @@
 
     <footer>
         <div class="footer-content">
-            <div class="footer-links">
+            <div class="footer-section">
+                <h3>Network Engineering</h3>
+                <a href="/tools/fortigate-cli-builder.html">FortiGate CLI Builder</a>
+                <a href="/tools/wildcard-acl-generator.html">Wildcard Mask &amp; ACL Generator</a>
+                <a href="/tools/mtu-mss-calculator.html">Tunnel MTU &amp; MSS Calculator</a>
                 <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
-                <a href="/tools/subdomain-finder.html">Subdomain Finder</a>
-                <a href="/tools/ssl-checker.html">SSL Checker</a>
-                <a href="/tools/password-generator.html">Password Generator</a>
-                <a href="/tools/json-formatter.html">JSON Formatter</a>
-                <a href="/about.html">About</a>
-                <a href="/contact.html">Contact</a>
-                <a href="/terms-of-service.html">Terms</a>
-                <a href="/privacy-policy.html">Privacy Policy</a>
+                <a href="/tools/ipv6-subnet-calculator.html">IPv6 Subnet Calculator</a>
+                <a href="/tools/cidr-aggregator.html">CIDR Aggregator</a>
+                <a href="/tools/bgp-asn-lookup.html">BGP ASN Lookup</a>
             </div>
-            <div class="footer-copy">© 2025 OPS-BOX.net — Free IT tools for network engineers & developers</div>
+            <div class="footer-section">
+                <h3>Security &amp; TLS</h3>
+                <a href="/tools/post-quantum-checker.html">Post-Quantum TLS &amp; SSH Checker</a>
+                <a href="/tools/ssl-checker.html">SSL Certificate Checker</a>
+                <a href="/tools/email-dns-checker.html">SPF, DKIM &amp; DMARC Checker</a>
+                <a href="/tools/certificate-decoder.html">Certificate Decoder</a>
+                <a href="/tools/csr-generator.html">CSR Generator</a>
+                <a href="/tools/openssl-command-generator.html">OpenSSL Command Generator</a>
+                <a href="/tools/password-generator.html">Password Generator</a>
+            </div>
+            <div class="footer-section">
+                <h3>DNS &amp; Lookup</h3>
+                <a href="/tools/dns-lookup.html">DNS Lookup</a>
+                <a href="/tools/subdomain-finder.html">Subdomain Finder</a>
+                <a href="/tools/mac-vendor-lookup.html">MAC Vendor Lookup</a>
+                <a href="/tools/ip-location.html">IP Location Lookup</a>
+                <a href="/tools/http-status-codes.html">HTTP Status Codes</a>
+            </div>
+            <div class="footer-section">
+                <h3>Developer</h3>
+                <a href="/tools/json-formatter.html">JSON Formatter</a>
+                <a href="/tools/regex-tester.html">Regex Tester</a>
+                <a href="/tools/jwt-decoder.html">JWT Decoder</a>
+                <a href="/tools/cron-explainer.html">Cron Explainer</a>
+                <a href="/tools/base64-encoder.html">Base64 Encoder</a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 OPS-BOX.net — Free IT utilities for professionals. | <a href="/about.html" style="color:inherit;text-decoration:underline;">About</a> · <a href="/contact.html" style="color:inherit;text-decoration:underline;">Contact</a> · <a href="/terms-of-service.html" style="color:inherit;text-decoration:underline;">Terms</a> · <a href="/privacy-policy.html" style="color:inherit;text-decoration:underline;">Privacy Policy</a></p>
         </div>
     </footer>
 
@@ -813,6 +883,6 @@
             }
         });
     </script>
-    <script src="/js/nav.js?v=20261122" defer></script>
+    <script src="/js/nav.js?v=20261206" defer></script>
 </body>
 </html>

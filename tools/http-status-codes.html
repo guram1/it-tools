@@ -12,7 +12,7 @@
     <link rel="canonical" href="https://ops-box.net/tools/http-status-codes">
     <meta property="og:title" content="HTTP Status Codes Reference"><meta property="og:description" content="Every registered HTTP status code 1xx–5xx per RFC 9110, plus nginx and Cloudflare non-standard codes, with troubleshooting steps."><meta property="og:type" content="website"><meta property="og:url" content="https://ops-box.net/tools/http-status-codes"><meta property="og:image" content="https://ops-box.net/og-image.png">
     <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="HTTP Status Codes Reference"><meta name="twitter:description" content="Searchable HTTP status code reference with troubleshooting for sysadmins and DevOps."><meta name="twitter:image" content="https://ops-box.net/og-image.png">
-    <link rel="stylesheet" href="../css/style.css?v=20261122">
+    <link rel="stylesheet" href="../css/style.css?v=20261206">
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"HTTP Status Codes","url":"https://ops-box.net/tools/http-status-codes","description":"Searchable reference for every IANA-registered HTTP status code plus common non-standard nginx and Cloudflare codes, with troubleshooting steps","applicationCategory":"DeveloperApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
         {"@type":"Question","name":"What is the difference between 401 and 403?","acceptedAnswer":{"@type":"Answer","text":"401 Unauthorized means the request lacks valid authentication credentials; RFC 9110 requires the server to send a WWW-Authenticate header with at least one challenge, so logging in or sending a token can fix it. 403 Forbidden means the server understood the request and refuses it; if credentials were sent, they are not sufficient. In nginx and Apache a 403 usually comes from an allow/deny rule, a missing index file with directory listing disabled, or file permissions, not from a login problem."}},
@@ -58,7 +58,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="preload" href="/fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/css/base.css?v=20261122">
+    <link rel="stylesheet" href="/css/base.css?v=20261206">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://ops-box.net/"}, {"@type": "ListItem", "position": 2, "name": "HTTP Status Codes", "item": "https://ops-box.net/tools/http-status-codes"}]}</script>
 </head>
 <body>
@@ -71,7 +71,8 @@
                 <a href="/#security">Security</a>
                 <a href="/#developer">Developer</a>
                 <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
-                <a href="/tools/mac-vendor-lookup.html">MAC Lookup</a>
+                <a href="/tools/fortigate-cli-builder.html">FortiGate CLI</a>
+                <a href="/tools/post-quantum-checker.html">PQ Checker</a>
                 <a href="/about.html">About</a>
             </nav>
         </div>
@@ -179,16 +180,51 @@ curl -svk --resolve example.com:443:203.0.113.10 https://example.com/ -o /dev/nu
 
     <footer>
         <div class="footer-content">
-            <div class="footer-section"><h3>Network Tools</h3><a href="/tools/subnet-calculator.html">Subnet Calculator</a><a href="/tools/ipv6-subnet-calculator.html">IPv6 Subnet</a><a href="/tools/bgp-asn-lookup.html">BGP ASN Lookup</a></div>
-            <div class="footer-section"><h3>Security Tools</h3><a href="/tools/password-generator.html">Password Generator</a><a href="/tools/bcrypt.html">Bcrypt</a><a href="/tools/totp-generator.html">TOTP Generator</a></div>
-            <div class="footer-section"><h3>Developer Tools</h3><a href="/tools/http-status-codes.html">HTTP Status Codes</a><a href="/tools/mtu-mss-calculator.html">MTU &amp; MSS Calculator</a><a href="/tools/json-formatter.html">JSON Formatter</a></div>
+            <div class="footer-section">
+                <h3>Network Engineering</h3>
+                <a href="/tools/fortigate-cli-builder.html">FortiGate CLI Builder</a>
+                <a href="/tools/wildcard-acl-generator.html">Wildcard Mask &amp; ACL Generator</a>
+                <a href="/tools/mtu-mss-calculator.html">Tunnel MTU &amp; MSS Calculator</a>
+                <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
+                <a href="/tools/ipv6-subnet-calculator.html">IPv6 Subnet Calculator</a>
+                <a href="/tools/cidr-aggregator.html">CIDR Aggregator</a>
+                <a href="/tools/bgp-asn-lookup.html">BGP ASN Lookup</a>
+            </div>
+            <div class="footer-section">
+                <h3>Security &amp; TLS</h3>
+                <a href="/tools/post-quantum-checker.html">Post-Quantum TLS &amp; SSH Checker</a>
+                <a href="/tools/ssl-checker.html">SSL Certificate Checker</a>
+                <a href="/tools/email-dns-checker.html">SPF, DKIM &amp; DMARC Checker</a>
+                <a href="/tools/certificate-decoder.html">Certificate Decoder</a>
+                <a href="/tools/csr-generator.html">CSR Generator</a>
+                <a href="/tools/openssl-command-generator.html">OpenSSL Command Generator</a>
+                <a href="/tools/password-generator.html">Password Generator</a>
+            </div>
+            <div class="footer-section">
+                <h3>DNS &amp; Lookup</h3>
+                <a href="/tools/dns-lookup.html">DNS Lookup</a>
+                <a href="/tools/subdomain-finder.html">Subdomain Finder</a>
+                <a href="/tools/mac-vendor-lookup.html">MAC Vendor Lookup</a>
+                <a href="/tools/ip-location.html">IP Location Lookup</a>
+                <a href="/tools/http-status-codes.html">HTTP Status Codes</a>
+            </div>
+            <div class="footer-section">
+                <h3>Developer</h3>
+                <a href="/tools/json-formatter.html">JSON Formatter</a>
+                <a href="/tools/regex-tester.html">Regex Tester</a>
+                <a href="/tools/jwt-decoder.html">JWT Decoder</a>
+                <a href="/tools/cron-explainer.html">Cron Explainer</a>
+                <a href="/tools/base64-encoder.html">Base64 Encoder</a>
+            </div>
         </div>
-        <div class="footer-bottom"><p>&copy; 2026 OPS-BOX.net — Free IT utilities for professionals. | <a href="/about.html" style="color:inherit;text-decoration:underline;">About</a> · <a href="/contact.html" style="color:inherit;text-decoration:underline;">Contact</a> · <a href="/terms-of-service.html" style="color:inherit;text-decoration:underline;">Terms</a> · <a href="/privacy-policy.html" style="color:inherit;text-decoration:underline;">Privacy Policy</a></p></div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 OPS-BOX.net — Free IT utilities for professionals. | <a href="/about.html" style="color:inherit;text-decoration:underline;">About</a> · <a href="/contact.html" style="color:inherit;text-decoration:underline;">Contact</a> · <a href="/terms-of-service.html" style="color:inherit;text-decoration:underline;">Terms</a> · <a href="/privacy-policy.html" style="color:inherit;text-decoration:underline;">Privacy Policy</a></p>
+        </div>
     </footer>
 
     <div class="toast" id="toast">Copied to clipboard!</div>
 
-    <script src="../js/common.js?v=20261122"></script>
+    <script src="../js/common.js?v=20261206"></script>
     <script>
         // [code, name, one-line meaning, reference, tag]
         // tag: '' = registered, 'temp' = temporary registration, 'reserved'/'deprecated'/'obsolete' = registry status,
@@ -471,6 +507,6 @@ curl -svk --resolve example.com:443:203.0.113.10 https://example.com/ -o /dev/nu
             btn.addEventListener('click', function() { btn.parentElement.classList.toggle('open'); });
         });
     </script>
-    <script src="/js/nav.js?v=20261122" defer></script>
+    <script src="/js/nav.js?v=20261206" defer></script>
 </body>
 </html>

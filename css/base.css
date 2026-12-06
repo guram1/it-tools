@@ -29,3 +29,7 @@
 section.category { scroll-margin-top: 5rem; }
 /* shared result helpers for tools */
 .share-link { margin-left: 0.5rem; }
+
+/* Links inside long-form text: default UA blue fails contrast on the dark background (Lighthouse). */
+.seo-content a, .pq-brief a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.seo-content a:hover { color: var(--text-primary); }
