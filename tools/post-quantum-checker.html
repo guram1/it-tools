@@ -389,16 +389,17 @@
             if (!lines.length) return;
             $('bulkBtn').disabled = true;
             const rows = lines.map(l => ({ ...splitHost(l, '443'), d: null }));
+            const hp = r => (String(r.host).includes(':') ? '[' + r.host + ']' : r.host) + ':' + r.port;
             const paint = () => {
                 $('bulkResult').innerHTML = '<div class="pq-scroll"><table class="pq-table"><thead><tr><th>Host</th><th>Verdict</th><th>Clients get</th><th>PQ groups accepted</th></tr></thead><tbody>' +
                     rows.map(r => {
-                        if (!r.d) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3" style="color:var(--text-muted)">checking…</td></tr>`;
-                        if (r.d.error) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3"><span class="pill bad">Error</span> ${esc(r.d.error)}</td></tr>`;
+                        if (!r.d) return `<tr><td><code>${esc(hp(r))}</code></td><td colspan="3" style="color:var(--text-muted)">checking…</td></tr>`;
+                        if (r.d.error) return `<tr><td><code>${esc(hp(r))}</code></td><td colspan="3"><span class="pill bad">Error</span> ${esc(r.d.error)}</td></tr>`;
                         const v = VERDICTS[r.d.verdict] || VERDICTS.unreachable;
-                        if (r.d.protocol === 'ssh') return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code> SSH</td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc((r.d.pqKex || []).filter(k => !/sntrup4591761/i.test(k))[0] || 'classical')}</code></td><td>${esc((r.d.pqKex || []).join(', ') || 'none')}</td></tr>`;
+                        if (r.d.protocol === 'ssh') return `<tr><td><code>${esc(hp(r))}</code> SSH</td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc((r.d.pqKex || []).filter(k => !/sntrup4591761/i.test(k))[0] || 'classical')}</code></td><td>${esc((r.d.pqKex || []).join(', ') || 'none')}</td></tr>`;
                         const acc = r.d.groups ? PQ_KEX.filter(n => r.d.groups[n] && r.d.groups[n].accepted).join(', ') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768 (per Cloudflare)' : '');
                         const bg = r.d.browserProbe ? (r.d.browserProbe.group || '—') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768' : '—');
-                        return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc(bg)}</code></td><td>${esc(acc || 'none')}</td></tr>`;
+                        return `<tr><td><code>${esc(hp(r))}</code></td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc(bg)}</code></td><td>${esc(acc || 'none')}</td></tr>`;
                     }).join('') + '</tbody></table></div>';
             };
             paint();
