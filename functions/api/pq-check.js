@@ -258,7 +258,8 @@ async function sshCheck(host, port, ips, checkedAt) {
     const t0 = Date.now();
     const timer = new Promise(resolve => setTimeout(() => resolve({ error: 'timeout' }), 8000));
     const work = (async () => {
-        socket = connect({ hostname: host, port });
+        // IPv6 literals need brackets in the socket address.
+        socket = connect({ hostname: isIPv6(host) ? `[${host}]` : host, port });
         const w = socket.writable.getWriter();
         await w.write(new TextEncoder().encode('SSH-2.0-OPSBOX_PQCheck\r\n'));
         const r = socket.readable.getReader();
