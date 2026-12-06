@@ -43,6 +43,9 @@ const PROBE_TIMEOUT_MS = 6000;
 // Direct-TLS ports only (HTTPS, alt-HTTPS, FortiGate/SSL-VPN, SMTPS submission, IMAPS, POP3S, LDAPS, DoT, SIP-TLS).
 // A fixed list keeps the endpoint from being used as a general port scanner.
 const ALLOWED_PORTS = [443, 8443, 4443, 10443, 9443, 465, 993, 995, 636, 853, 5061];
+// SSH ports: read the server's SSH banner and KEXINIT (RFC 4253 §4.2, §7.1) instead of TLS.
+const SSH_PORTS = [22, 2222];
+const SSH_PQ_RE = /mlkem|sntrup|kyber|frodo|ntru/i;
 const CACHE_TTL_S = 600;
 const HRR_RANDOM = 'cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c';
 
@@ -235,6 +238,84 @@ function v6InCidr(ip, cidr) {
 }
 const isCloudflare = ip => ip.includes(':') ? CF_V6.some(c => v6InCidr(ip, c)) : CF_V4.some(c => v4InCidr(ip, c));
 
+// ---------- SSH ----------
+// The server sends its identification string and then SSH_MSG_KEXINIT in the clear, listing every
+// key-exchange method it accepts. We send our identification, read until KEXINIT, and close; no key
+// exchange or authentication is attempted.
+function parseKexinit(payload) {
+    const lists = [];
+    let p = 17; // msg type (1) + cookie (16)
+    const dv = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+    for (let i = 0; i < 10; i++) {
+        const len = dv.getUint32(p); p += 4;
+        lists.push(new TextDecoder().decode(payload.subarray(p, p + len)).split(',').filter(Boolean)); p += len;
+    }
+    return { kex: lists[0], hostKey: lists[1], ciphers: lists[2], macs: lists[4], compression: lists[6] };
+}
+
+async function sshCheck(host, port, ips, checkedAt) {
+    let socket;
+    const t0 = Date.now();
+    const timer = new Promise(resolve => setTimeout(() => resolve({ error: 'timeout' }), 8000));
+    const work = (async () => {
+        socket = connect({ hostname: host, port });
+        const w = socket.writable.getWriter();
+        await w.write(new TextEncoder().encode('SSH-2.0-OPSBOX_PQCheck\r\n'));
+        const r = socket.readable.getReader();
+        let buf = new Uint8Array(0), banner = null, off = 0;
+        while (buf.length < 65536) {
+            const { value, done } = await r.read();
+            if (done) return { error: banner ? 'closed before KEXINIT' : 'closed without an SSH banner', banner };
+            buf = cat(buf, value);
+            while (!banner) {                       // lines before "SSH-" are allowed (RFC 4253 §4.2)
+                const nl = buf.indexOf(10, off);
+                if (nl < 0) break;
+                const line = new TextDecoder().decode(buf.subarray(off, nl)).replace(/\r$/, '');
+                off = nl + 1;
+                if (line.startsWith('SSH-')) banner = line;
+                if (off > 8192) return { error: 'no SSH banner' };
+            }
+            if (!banner) continue;
+            if (buf.length - off < 6) continue;
+            const dv = new DataView(buf.buffer, buf.byteOffset + off);
+            const plen = dv.getUint32(0);
+            if (plen > 35000) return { error: 'invalid SSH packet', banner };
+            if (buf.length - off < 4 + plen) continue;
+            const padLen = buf[off + 4];
+            const payload = buf.slice(off + 5, off + 4 + plen - padLen);
+            if (payload[0] !== 20) return { error: 'first packet is not KEXINIT', banner };
+            return { banner, ...parseKexinit(payload) };
+        }
+        return { error: 'response too large' };
+    })().catch(e => ({ error: String(e && e.message || e) }));
+    const res = await Promise.race([work, timer]);
+    try { socket && socket.close(); } catch (_) { /* ignore */ }
+    const ms = Date.now() - t0;
+    const base = { host, port, ips, checkedAt, protocol: 'ssh', method: 'probe', ms };
+    if (res.error && !res.kex) {
+        return { ...base, banner: res.banner || null, verdict: 'unreachable', summary: `Could not read the SSH key-exchange offer from ${host}:${port} (${res.error}).` };
+    }
+    const pqKex = res.kex.filter(k => SSH_PQ_RE.test(k));
+    const mlkem = pqKex.filter(k => /mlkem/i.test(k));
+    // sntrup4591761 was replaced by sntrup761 in OpenSSH 8.5 and was never a default; current clients do not offer it.
+    const current = pqKex.filter(k => !/sntrup4591761/i.test(k));
+    let verdict, summary;
+    if (pqKex.length && !current.length) {
+        verdict = 'legacy-kyber';
+        summary = `Only an obsolete post-quantum method is offered (${pqKex.join(', ')}). OpenSSH 8.5 replaced it with sntrup761x25519 and current clients no longer offer it, so connections are classical in practice. Upgrade to OpenSSH 9.9 or later for mlkem768x25519-sha256.`;
+    } else if (mlkem.length) {
+        verdict = 'pq';
+        summary = `Post-quantum ready. The SSH server offers ${pqKex.join(', ')}. In SSH the client's preference decides (RFC 4253 §7.1), so OpenSSH 10.0+ clients, which put mlkem768x25519-sha256 first, get a post-quantum key exchange.`;
+    } else if (current.length) {
+        verdict = 'pq';
+        summary = `Post-quantum key exchange available (${current.join(', ')}), but not ML-KEM. OpenSSH clients since 9.0 use sntrup761x25519 by default, so they get a PQ connection; the newer standard is mlkem768x25519-sha256 (OpenSSH 9.9+).`;
+    } else {
+        verdict = 'classical';
+        summary = `Not post-quantum. The SSH server offers only classical key exchange (${res.kex.filter(k => !/^ext-info|^kex-strict/.test(k)).slice(0, 3).join(', ')}${res.kex.length > 3 ? ', …' : ''}). Upgrading to OpenSSH 9.9 or later adds mlkem768x25519-sha256.`;
+    }
+    return { ...base, verdict, summary, banner: res.banner, pqKex, kex: res.kex, hostKey: res.hostKey, ciphers: res.ciphers, macs: res.macs };
+}
+
 // ---------- handler ----------
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj, null, 2), {
     status,
@@ -259,8 +340,8 @@ export async function onRequestGet({ request, waitUntil }) {
     if (!/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/.test(host)) {
         return json({ error: 'Enter a public hostname such as example.com (IP addresses are not accepted).' }, 400, { 'cache-control': 'no-store' });
     }
-    if (!ALLOWED_PORTS.includes(port)) {
-        return json({ error: `Port ${port} is not allowed. Use one of the TLS ports: ${ALLOWED_PORTS.join(', ')}.` }, 400, { 'cache-control': 'no-store' });
+    if (!ALLOWED_PORTS.includes(port) && !SSH_PORTS.includes(port)) {
+        return json({ error: `Port ${port} is not allowed. Use one of the TLS ports (${ALLOWED_PORTS.join(', ')}) or an SSH port (${SSH_PORTS.join(', ')}).` }, 400, { 'cache-control': 'no-store' });
     }
 
     const cacheKey = new Request(`https://ops-box.net/api/pq-check?host=${host}&port=${port}`);
@@ -274,6 +355,17 @@ export async function onRequestGet({ request, waitUntil }) {
     }
     const ips = [...dns.v4, ...dns.v6];
     const checkedAt = new Date().toISOString();
+
+    if (SSH_PORTS.includes(port)) {
+        if (ips.some(isCloudflare)) {
+            return json({ host, port, ips, checkedAt, protocol: 'ssh', verdict: 'unreachable', summary: `${host} resolves to a Cloudflare address. Cloudflare does not let this checker open connections to its own IP ranges, so SSH on port ${port} could not be tested. If SSH is proxied through Cloudflare (Spectrum), test the origin server's hostname instead.` }, 200, { 'cache-control': 'no-store' });
+        }
+        const out = await sshCheck(host, port, ips, checkedAt);
+        if (out.verdict === 'unreachable') return json(out, 200, { 'cache-control': 'no-store' });
+        const resp = json(out);
+        waitUntil(cache.put(cacheKey, resp.clone()));
+        return resp;
+    }
 
     if (ips.some(isCloudflare)) {
         const resp = json({

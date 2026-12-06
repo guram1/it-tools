@@ -153,7 +153,7 @@
         <div class="tool-container">
             <div class="tool-header">
                 <h1 class="tool-title">Post-Quantum TLS Checker</h1>
-                <p class="tool-description">Test whether a website, VPN portal or mail server negotiates a post-quantum hybrid key exchange (ML-KEM) in TLS 1.3.</p>
+                <p class="tool-description">Test whether a website, VPN portal, mail server or SSH server supports post-quantum hybrid key exchange (ML-KEM in TLS 1.3, mlkem768x25519 or sntrup761x25519 in SSH).</p>
             </div>
 
             <div class="pq-browser" id="browserBox">
@@ -179,6 +179,8 @@
                         <option value="636">636 (LDAPS)</option>
                         <option value="853">853 (DNS over TLS)</option>
                         <option value="5061">5061 (SIP TLS)</option>
+                        <option value="22">22 (SSH)</option>
+                        <option value="2222">2222 (SSH)</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary" id="checkBtn">Check</button>
@@ -189,7 +191,7 @@
 
             <div class="pq-bulk">
                 <h2 style="font-size:1.1rem;margin-bottom:0.5rem;">Check several hosts</h2>
-                <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.5rem;">One host per line, up to 10. Use <code>host:port</code> for non-443 ports.</p>
+                <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.5rem;">One host per line, up to 10. Use <code>host:port</code> for non-443 ports, e.g. <code>git.example.com:22</code> for SSH.</p>
                 <textarea id="bulkInput" class="form-input" aria-label="Hosts to check, one per line" placeholder="www.google.com&#10;github.com&#10;vpn.example.com:10443"></textarea>
                 <div class="pq-actions"><button type="button" class="btn btn-secondary" id="bulkBtn">Check all</button></div>
                 <div id="bulkResult"></div>
@@ -218,6 +220,14 @@
 
             <h3>Worked example</h3>
             <p>When we tested on 6 December 2026, <code>www.google.com</code> selected X25519MLKEM768 for the browser-style probe and also accepted pure MLKEM1024. <code>www.amazon.com</code> accepted X25519MLKEM768 and SecP256r1MLKEM768. <code>github.com</code> answered with x25519 only, so its visitors were not getting a post-quantum connection. Results change as operators upgrade; run the check again for the current state.</p>
+
+            <h3>SSH servers (port 22)</h3>
+            <p>Pick port 22 or 2222 to test an SSH server. SSH works differently from TLS: right after the version banner the server sends an unencrypted <code>SSH_MSG_KEXINIT</code> message that lists every key-exchange method it accepts, so one connection shows the full list. The checker reads that message and disconnects without logging in. RFC 4253 §7.1 says the first method on the <em>client's</em> list that the server also supports is used, so a server that offers a post-quantum method gets it from any client that prefers it.</p>
+            <ul>
+                <li><code>mlkem768x25519-sha256</code>: ML-KEM-768 + X25519. Added in OpenSSH 9.9 and the default since OpenSSH 10.0.</li>
+                <li><code>sntrup761x25519-sha512</code> (also <code>@openssh.com</code>): Streamlined NTRU Prime + X25519, the OpenSSH default from 9.0 until 10.0. Post-quantum, but not the NIST-standard algorithm.</li>
+                <li>Only <code>curve25519-sha256</code>, <code>ecdh-sha2-*</code> or <code>diffie-hellman-*</code>: classical. Upgrade the server, or for OpenSSH set <code>KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256</code> in <code>sshd_config</code> once the version supports them.</li>
+            </ul>
 
             <h3>Sites behind Cloudflare</h3>
             <p>The checker runs on Cloudflare Workers, which cannot open sockets to Cloudflare's own IP ranges. Hostnames that resolve to those ranges are reported as <em>served by Cloudflare</em> rather than probed. Cloudflare's documentation states that all websites and APIs it serves over TLS 1.3 support post-quantum hybrid key agreement. The hop from Cloudflare to your origin is a separate TLS connection: if the origin has a public hostname, test it directly.</p>
@@ -271,12 +281,13 @@
         const API = '/api/pq-check';
         const $ = id => document.getElementById(id);
         const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const SSH_PQ_RE = /mlkem|sntrup|kyber|frodo|ntru/i;
         const PQ_KEX = ['X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024', 'MLKEM768', 'MLKEM1024', 'X25519Kyber768Draft00'];
         const VERDICTS = {
             pq:            { cls: 'ok',   icon: '✔', title: 'Post-quantum ready', pill: 'PQ' },
             cloudflare:    { cls: 'ok',   icon: '☁', title: 'Served by Cloudflare (post-quantum at the edge)', pill: 'PQ (Cloudflare)' },
             'pq-partial':  { cls: 'warn', icon: '▲', title: 'PQ supported, but not chosen for browsers', pill: 'Partial' },
-            'legacy-kyber':{ cls: 'warn', icon: '▲', title: 'Only the obsolete Kyber draft', pill: 'Legacy' },
+            'legacy-kyber':{ cls: 'warn', icon: '▲', title: 'Only an obsolete post-quantum method', pill: 'Legacy' },
             classical:     { cls: 'bad',  icon: '✖', title: 'Not post-quantum', pill: 'Classical' },
             'no-tls13':    { cls: 'bad',  icon: '✖', title: 'No TLS 1.3', pill: 'No TLS 1.3' },
             unreachable:   { cls: 'info', icon: '?', title: 'Could not connect', pill: 'Unreachable' },
@@ -309,9 +320,29 @@
             return `<tr><td><code>${esc(name)}</code></td><td>${pill}</td><td>${note}</td><td>${g.ms != null ? g.ms + ' ms' : ''}</td></tr>`;
         }
 
+        function renderSsh(d, v) {
+            let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(d.host)}:${esc(d.port)} (SSH) — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
+            html += `<div class="pq-meta">Resolved: ${esc((d.ips || []).slice(0, 4).join(', '))} · Checked ${esc(new Date(d.checkedAt).toLocaleString())}</div></div></div>`;
+            if (d.kex) {
+                const li = (arr, hl) => (arr || []).map(k => `<code>${esc(k)}</code>${hl && SSH_PQ_RE.test(k) ? (/sntrup4591761/i.test(k) ? ' <span class="pill warn">PQ, obsolete</span>' : ' <span class="pill ok">PQ</span>') : ''}`).join('<br>');
+                html += '<div class="pq-scroll"><table class="pq-table"><tbody>';
+                html += `<tr><th>Server banner</th><td><code>${esc(d.banner)}</code></td></tr>`;
+                html += `<tr><th>Key exchange (server order)</th><td>${li(d.kex, true)}</td></tr>`;
+                html += `<tr><th>Host key algorithms</th><td>${li(d.hostKey)}</td></tr>`;
+                html += `<tr><th>Ciphers</th><td>${li(d.ciphers)}</td></tr>`;
+                html += `<tr><th>MACs</th><td>${li(d.macs)}</td></tr>`;
+                html += '</tbody></table></div>';
+            } else if (d.banner) {
+                html += `<div class="pq-meta">Banner: <code>${esc(d.banner)}</code></div>`;
+            }
+            html += `<div class="pq-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="copyShareLink()">Copy share link</button>${d.kex ? '<button type="button" class="btn btn-secondary btn-sm" id="copyJson">Copy JSON</button>' : ''}</div>`;
+            return html;
+        }
+
         function render(d) {
             if (d.error) return `<div class="pq-verdict"><div class="pq-icon bad">✖</div><div><h2>Check failed</h2><p>${esc(d.error)}</p></div></div>`;
             const v = VERDICTS[d.verdict] || VERDICTS.unreachable;
+            if (d.protocol === 'ssh') return renderSsh(d, v);
             let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(d.host)}:${esc(d.port)} — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
             html += `<div class="pq-meta">Resolved: ${esc((d.ips || []).slice(0, 4).join(', '))}${(d.ips || []).length > 4 ? ' …' : ''} · Checked ${esc(new Date(d.checkedAt).toLocaleString())}</div>`;
             if (d.source) html += `<div class="pq-meta">Source: <a href="${esc(d.source)}" target="_blank" rel="noopener">Cloudflare post-quantum documentation</a></div>`;
@@ -354,11 +385,12 @@
             $('bulkBtn').disabled = true;
             const rows = lines.map(l => ({ ...splitHost(l, '443'), d: null }));
             const paint = () => {
-                $('bulkResult').innerHTML = '<div class="pq-scroll"><table class="pq-table"><thead><tr><th>Host</th><th>Verdict</th><th>Browser gets</th><th>PQ groups accepted</th></tr></thead><tbody>' +
+                $('bulkResult').innerHTML = '<div class="pq-scroll"><table class="pq-table"><thead><tr><th>Host</th><th>Verdict</th><th>Clients get</th><th>PQ groups accepted</th></tr></thead><tbody>' +
                     rows.map(r => {
                         if (!r.d) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3" style="color:var(--text-muted)">checking…</td></tr>`;
                         if (r.d.error) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3"><span class="pill bad">Error</span> ${esc(r.d.error)}</td></tr>`;
                         const v = VERDICTS[r.d.verdict] || VERDICTS.unreachable;
+                        if (r.d.protocol === 'ssh') return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code> SSH</td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc((r.d.pqKex || []).filter(k => !/sntrup4591761/i.test(k))[0] || 'classical')}</code></td><td>${esc((r.d.pqKex || []).join(', ') || 'none')}</td></tr>`;
                         const acc = r.d.groups ? PQ_KEX.filter(n => r.d.groups[n] && r.d.groups[n].accepted).join(', ') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768 (per Cloudflare)' : '');
                         const bg = r.d.browserProbe ? (r.d.browserProbe.group || '—') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768' : '—');
                         return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc(bg)}</code></td><td>${esc(acc || 'none')}</td></tr>`;
