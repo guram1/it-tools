@@ -156,6 +156,11 @@
         <priority>0.8</priority>
     </url>
     <url>
+        <loc>https://ops-box.net/tools/post-quantum-checker</loc>
+        <lastmod>2026-12-06</lastmod>
+        <priority>0.8</priority>
+    </url>
+    <url>
         <loc>https://ops-box.net/tools/ssl-checker</loc>
         <lastmod>2026-11-21</lastmod>
         <priority>0.8</priority>

@@ -41,7 +41,9 @@ The color theme is defined as CSS custom properties on `:root` (dark theme, gree
 
 ## External services used by tools
 
-All client-side — no backend code lives in this repo:
+Client-side, except one Cloudflare Pages Function in this repo:
+
+- `functions/api/pq-check.js` → `/api/pq-check?host=&port=` — backend for `tools/post-quantum-checker.html`. Opens raw TCP sockets (`cloudflare:sockets`) and sends hand-built TLS 1.3 ClientHellos, one key share per probe, to see which PQ groups a server accepts. Workers cannot connect to Cloudflare IP ranges, so CF-proxied hosts are reported as `cloudflare` instead of probed. Ports are allow-listed. Test locally with `npx wrangler pages dev . --port 8788` and compare against `openssl s_client -groups X25519MLKEM768` (OpenSSL 3.5+).
 
 - `https://ssl-api.ops-box.net/` — own backend proxy for SSL check and DNS Dumpster (separate repo)
 - `https://cloudflare-dns.com/dns-query` — DoH for DNS lookup

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-FH74PGMNYD"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-FH74PGMNYD');
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post-Quantum TLS Checker (ML-KEM) | OPS-BOX</title>
+    <meta name="description" content="Check if a website or server supports post-quantum TLS key exchange: X25519MLKEM768, SecP256r1MLKEM768, ML-KEM-1024 and the old Kyber draft. Free, no signup.">
+    <meta name="keywords" content="post-quantum TLS checker, X25519MLKEM768 test, ML-KEM checker, PQC website test, quantum-safe TLS, hybrid key exchange, harvest now decrypt later, Kyber TLS test">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://ops-box.net/tools/post-quantum-checker">
+
+    <meta property="og:title" content="Post-Quantum TLS Checker — Does a Site Use ML-KEM?">
+    <meta property="og:description" content="Test any HTTPS, VPN or mail server for hybrid post-quantum key exchange (X25519MLKEM768) and see every PQ group it accepts.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://ops-box.net/tools/post-quantum-checker">
+    <meta property="og:image" content="https://ops-box.net/og-image.png">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Post-Quantum TLS Checker — Does a Site Use ML-KEM?">
+    <meta name="twitter:description" content="Test any server for X25519MLKEM768 and other post-quantum TLS key exchange groups.">
+    <meta name="twitter:image" content="https://ops-box.net/og-image.png">
+
+    <link rel="stylesheet" href="../css/style.css?v=20261122">
+
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Post-Quantum TLS Checker",
+        "url": "https://ops-box.net/tools/post-quantum-checker",
+        "description": "Check whether a server negotiates post-quantum hybrid TLS key exchange (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, ML-KEM) and whether your own browser does.",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Any",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {
+                "@type": "Question",
+                "name": "What does post-quantum TLS protect against?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "It protects recorded traffic from being decrypted later. An attacker can store encrypted sessions today and decrypt them once a large quantum computer can break X25519 or ECDH (harvest now, decrypt later). A hybrid ML-KEM key exchange keeps the session key secret even then. It does not yet protect authentication: certificates are still RSA or ECDSA."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Why is my site shown as served by Cloudflare instead of tested?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The checker runs on Cloudflare Workers, and Cloudflare does not let Workers open sockets to its own IP ranges. Cloudflare documents that every TLS 1.3 connection to its edge supports hybrid post-quantum key agreement, so visitors with a current browser are protected. The link from Cloudflare to your origin server is separate; test the origin hostname directly if it is public."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "My server supports ML-KEM but the result says browsers do not get it. Why?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "Browsers send key shares for both X25519MLKEM768 and X25519. If the server's group preference puts X25519 first, it picks the classical share and the connection is not post-quantum. Put X25519MLKEM768 first in the server's group list, for example ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1 in nginx."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Does a FortiGate support post-quantum TLS?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "FortiOS 7.6.5 and later negotiate X25519MLKEM768 on the HTTPS admin interface automatically when the browser offers it, and add a tls-groups setting under config vpn ssl settings for Agentless VPN. Fortinet notes that the PQC groups are not available in FIPS-CC mode. Test the admin or VPN port, for example 443, 8443 or 10443."
+                }
+            },
+            {
+                "@type": "Question",
+                "name": "Is the hostname I test stored?",
+                "acceptedAnswer": {
+                    "@type": "Answer",
+                    "text": "The hostname goes to the OPS-BOX check function, which sends a few TLS ClientHello messages to the server and stops after the first reply. No application data is exchanged. Results are cached for ten minutes so repeated checks do not hit the server again; nothing else is logged by the tool."
+                }
+            }
+        ]
+    }
+    </script>
+    <!-- Google AdSense -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1924789684268835" crossorigin="anonymous"></script>
+    <style>
+        .pq-form { display: grid; grid-template-columns: 3fr 1fr auto; gap: 0.75rem; align-items: end; }
+        .pq-form .form-group { margin-bottom: 0; }
+        .pq-status { margin-top: 1rem; color: var(--text-muted); font-size: 0.9rem; min-height: 1.2em; }
+        .pq-browser { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 1rem; margin-bottom: 1.25rem; font-size: 0.9rem; color: var(--text-secondary); }
+        .pq-verdict { display: flex; gap: 1rem; align-items: flex-start; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-top: 1.25rem; }
+        .pq-icon { flex: 0 0 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .pq-icon.ok { background: rgba(34,197,94,.15); color: var(--accent); }
+        .pq-icon.warn { background: rgba(245,158,11,.15); color: var(--warning); }
+        .pq-icon.bad { background: rgba(239,68,68,.15); color: var(--danger); }
+        .pq-icon.info { background: rgba(59,130,246,.15); color: var(--info); }
+        .pq-verdict h2 { font-size: 1.15rem; margin-bottom: 0.3rem; }
+        .pq-verdict p { color: var(--text-secondary); font-size: 0.92rem; }
+        .pq-meta { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.5rem; word-break: break-all; }
+        .pq-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; margin-top: 1rem; }
+        .pq-table th, .pq-table td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+        .pq-table th { color: var(--text-muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; }
+        .pq-table code { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+        .pq-scroll { overflow-x: auto; }
+        .pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid; white-space: nowrap; }
+        .pill.ok { color: var(--accent); border-color: rgba(34,197,94,.4); background: rgba(34,197,94,.1); }
+        .pill.warn { color: var(--warning); border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.1); }
+        .pill.bad { color: var(--danger); border-color: rgba(239,68,68,.4); background: rgba(239,68,68,.1); }
+        .pill.info { color: var(--info); border-color: rgba(59,130,246,.4); background: rgba(59,130,246,.1); }
+        .pq-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+        .pq-bulk { margin-top: 2rem; }
+        .pq-bulk textarea { min-height: 110px; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+        .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.78rem; }
+        @media (max-width: 760px) { .pq-form { grid-template-columns: 1fr; } }
+    </style>
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="preload" href="/fonts/Outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/base.css?v=20261122">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://ops-box.net/"}, {"@type": "ListItem", "position": 2, "name": "Post-Quantum TLS Checker", "item": "https://ops-box.net/tools/post-quantum-checker"}]}</script>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <a href="/" class="logo" aria-label="OPS-BOX home"><span class="logo-icon">⚡</span><span class="logo-text">OPS<span>-BOX</span></span></a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">☰</button>
+            <nav class="header-nav" id="site-nav" aria-label="Main">
+                <a href="/#network">Network</a>
+                <a href="/#security">Security</a>
+                <a href="/#developer">Developer</a>
+                <a href="/tools/subnet-calculator.html">Subnet Calculator</a>
+                <a href="/tools/mac-vendor-lookup.html">MAC Lookup</a>
+                <a href="/about.html">About</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <nav class="breadcrumb">
+            <a href="/">Home</a><span>›</span><span class="breadcrumb-current">Post-Quantum TLS Checker</span>
+        </nav>
+
+        <div class="tool-container">
+            <div class="tool-header">
+                <h1 class="tool-title">Post-Quantum TLS Checker</h1>
+                <p class="tool-description">Test whether a website, VPN portal or mail server negotiates a post-quantum hybrid key exchange (ML-KEM) in TLS 1.3.</p>
+            </div>
+
+            <div class="pq-browser" id="browserBox">
+                <strong>Your browser:</strong> <span id="browserKex">checking…</span>
+            </div>
+
+            <form id="pqForm" class="pq-form" autocomplete="off">
+                <div class="form-group">
+                    <label class="form-label" for="hostInput">Hostname or URL</label>
+                    <input id="hostInput" class="form-input" type="text" placeholder="www.google.com" spellcheck="false" autocapitalize="off">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="portInput">Port</label>
+                    <select id="portInput" class="form-input">
+                        <option value="443">443 (HTTPS)</option>
+                        <option value="8443">8443</option>
+                        <option value="4443">4443</option>
+                        <option value="10443">10443 (SSL VPN)</option>
+                        <option value="9443">9443</option>
+                        <option value="465">465 (SMTPS)</option>
+                        <option value="993">993 (IMAPS)</option>
+                        <option value="995">995 (POP3S)</option>
+                        <option value="636">636 (LDAPS)</option>
+                        <option value="853">853 (DNS over TLS)</option>
+                        <option value="5061">5061 (SIP TLS)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary" id="checkBtn">Check</button>
+            </form>
+            <div class="pq-status" id="status" role="status" aria-live="polite"></div>
+
+            <div id="result"></div>
+
+            <div class="pq-bulk">
+                <h2 style="font-size:1.1rem;margin-bottom:0.5rem;">Check several hosts</h2>
+                <p style="color:var(--text-muted);font-size:0.88rem;margin-bottom:0.5rem;">One host per line, up to 10. Use <code>host:port</code> for non-443 ports.</p>
+                <textarea id="bulkInput" class="form-input" aria-label="Hosts to check, one per line" placeholder="www.google.com&#10;github.com&#10;vpn.example.com:10443"></textarea>
+                <div class="pq-actions"><button type="button" class="btn btn-secondary" id="bulkBtn">Check all</button></div>
+                <div id="bulkResult"></div>
+            </div>
+        </div>
+
+        <section class="seo-content">
+            <h2>What this checker does</h2>
+            <p>TLS 1.3 agrees on a session key with an ephemeral key exchange, normally X25519 or ECDH over P-256. A large quantum computer running Shor's algorithm could recover those keys from a recorded handshake, so traffic captured today could be decrypted years later. This is the <strong>harvest now, decrypt later</strong> threat. Post-quantum TLS adds <strong>ML-KEM</strong> (FIPS 203, formerly Kyber) to the key exchange. The deployed form is a <em>hybrid</em>: the session key depends on both X25519 and ML-KEM-768, so the connection stays secure as long as either one holds.</p>
+            <p>A browser cannot see which key-exchange group another server picks, so the check runs server-side. It opens raw TCP connections to the host and sends TLS 1.3 ClientHello messages, each offering a single key share, then reads the server's first reply:</p>
+            <ul>
+                <li><strong>ServerHello with the offered group</strong>: the server supports it.</li>
+                <li><strong>HelloRetryRequest naming another group</strong>, or a <code>handshake_failure</code> alert: it does not.</li>
+                <li><strong>A browser-style probe</strong> that offers X25519MLKEM768 and X25519 together, the way Chrome, Edge, Firefox and Safari do. This shows what real visitors get, which depends on the server's group preference, not just on support.</li>
+            </ul>
+            <p>The tool closes the connection after the first reply. It never finishes a handshake and sends no HTTP request.</p>
+
+            <h3>Groups that are tested</h3>
+            <ul>
+                <li><code>X25519MLKEM768</code> (0x11EC): the hybrid that browsers send by default. This decides the verdict.</li>
+                <li><code>SecP256r1MLKEM768</code> (0x11EB) and <code>SecP384r1MLKEM1024</code> (0x11ED): hybrids with NIST curves, used where FIPS-approved ECDH is required.</li>
+                <li><code>MLKEM768</code> and <code>MLKEM1024</code> (0x0201, 0x0202): pure ML-KEM without a classical component.</li>
+                <li><code>X25519Kyber768Draft00</code> (0x6399): the pre-standard Kyber hybrid used in 2023–2024. IANA now marks it obsolete and current browsers no longer send it.</li>
+            </ul>
+            <p>Code points are from the IANA TLS Supported Groups registry. The hybrids are specified in RFC 10024.</p>
+
+            <h3>Worked example</h3>
+            <p>When we tested on 6 December 2026, <code>www.google.com</code> selected X25519MLKEM768 for the browser-style probe and also accepted pure MLKEM1024. <code>www.amazon.com</code> accepted X25519MLKEM768 and SecP256r1MLKEM768. <code>github.com</code> answered with x25519 only, so its visitors were not getting a post-quantum connection. Results change as operators upgrade; run the check again for the current state.</p>
+
+            <h3>Sites behind Cloudflare</h3>
+            <p>The checker runs on Cloudflare Workers, which cannot open sockets to Cloudflare's own IP ranges. Hostnames that resolve to those ranges are reported as <em>served by Cloudflare</em> rather than probed. Cloudflare's documentation states that all websites and APIs it serves over TLS 1.3 support post-quantum hybrid key agreement. The hop from Cloudflare to your origin is a separate TLS connection: if the origin has a public hostname, test it directly.</p>
+
+            <h3>How to enable post-quantum TLS on your server</h3>
+            <ul>
+                <li><strong>OpenSSL 3.5 or later</strong> enables X25519MLKEM768 by default. nginx built against it uses OpenSSL's default list with <code>ssl_ecdh_curve auto</code>. If you set the directive explicitly, put the hybrid first: <code>ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;</code></li>
+                <li><strong>Caddy 2.10+</strong>, <strong>Go 1.24+</strong> and <strong>Traefik 3.4.2+</strong> negotiate it by default.</li>
+                <li><strong>FortiGate</strong>: FortiOS 7.6.5 added hybrid PQC on the HTTPS admin interface with no configuration needed, and a <code>tls-groups</code> option under <code>config vpn ssl settings</code> for Agentless VPN. PQC groups are not available in FIPS-CC mode.</li>
+                <li>Check that TLS 1.3 is on. Post-quantum key exchange does not exist in TLS 1.2.</li>
+                <li>Watch the ClientHello size. The ML-KEM key share makes the ClientHello about 1.2 KB larger, so it spans two TCP segments. Old middleboxes that expect the whole ClientHello in one packet can break; this is the main deployment risk.</li>
+            </ul>
+
+            <h3>What a pass does not cover</h3>
+            <p>A post-quantum key exchange protects confidentiality. Server authentication still uses an RSA or ECDSA certificate. That only matters once a quantum computer exists that can forge signatures in real time, which is why the industry migrated key exchange first. Post-quantum certificates (ML-DSA) are not yet trusted by browsers for the public web.</p>
+
+            <div class="faq">
+                <h3>Frequently Asked Questions</h3>
+                <div class="faq-item"><button class="faq-question">What does post-quantum TLS protect against?</button><div class="faq-answer">It protects recorded traffic from being decrypted later. An attacker can store encrypted sessions today and decrypt them once a large quantum computer can break X25519 or ECDH (harvest now, decrypt later). A hybrid ML-KEM key exchange keeps the session key secret even then. It does not yet protect authentication: certificates are still RSA or ECDSA.</div></div>
+                <div class="faq-item"><button class="faq-question">Why is my site shown as served by Cloudflare instead of tested?</button><div class="faq-answer">The checker runs on Cloudflare Workers, and Cloudflare does not let Workers open sockets to its own IP ranges. Cloudflare documents that every TLS 1.3 connection to its edge supports hybrid post-quantum key agreement, so visitors with a current browser are protected. The link from Cloudflare to your origin server is separate; test the origin hostname directly if it is public.</div></div>
+                <div class="faq-item"><button class="faq-question">My server supports ML-KEM but the result says browsers do not get it. Why?</button><div class="faq-answer">Browsers send key shares for both X25519MLKEM768 and X25519. If the server's group preference puts X25519 first, it picks the classical share and the connection is not post-quantum. Put X25519MLKEM768 first in the server's group list, for example ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1 in nginx.</div></div>
+                <div class="faq-item"><button class="faq-question">Does a FortiGate support post-quantum TLS?</button><div class="faq-answer">FortiOS 7.6.5 and later negotiate X25519MLKEM768 on the HTTPS admin interface automatically when the browser offers it, and add a tls-groups setting under config vpn ssl settings for Agentless VPN. Fortinet notes that the PQC groups are not available in FIPS-CC mode. Test the admin or VPN port, for example 443, 8443 or 10443.</div></div>
+                <div class="faq-item"><button class="faq-question">Is the hostname I test stored?</button><div class="faq-answer">The hostname goes to the OPS-BOX check function, which sends a few TLS ClientHello messages to the server and stops after the first reply. No application data is exchanged. Results are cached for ten minutes so repeated checks do not hit the server again; nothing else is logged by the tool.</div></div>
+            </div>
+        </section>
+
+        <section class="related-tools">
+            <h2>Related Tools</h2>
+            <div class="related-grid">
+                <a href="/tools/ssl-checker.html" class="related-card"><h3>SSL Checker</h3><p>Certificate expiry and chain for any host.</p></a>
+                <a href="/tools/certificate-decoder.html" class="related-card"><h3>Certificate Decoder</h3><p>Read the fields of a PEM certificate.</p></a>
+                <a href="/tools/openssl-command-generator.html" class="related-card"><h3>OpenSSL Command Generator</h3><p>Build s_client and other OpenSSL commands.</p></a>
+                <a href="/tools/fortigate-cli-builder.html" class="related-card"><h3>FortiGate CLI Builder</h3><p>Generate FortiOS configuration snippets.</p></a>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section"><h3>Network Tools</h3><a href="/tools/dns-lookup.html">DNS Lookup</a><a href="/tools/email-dns-checker.html">SPF, DKIM &amp; DMARC Checker</a><a href="/tools/subnet-calculator.html">Subnet Calculator</a></div>
+            <div class="footer-section"><h3>Security Tools</h3><a href="/tools/ssl-checker.html">SSL Checker</a><a href="/tools/post-quantum-checker.html">Post-Quantum TLS Checker</a><a href="/tools/password-generator.html">Password Generator</a></div>
+            <div class="footer-section"><h3>Developer Tools</h3><a href="/tools/json-formatter.html">JSON Formatter</a><a href="/tools/regex-tester.html">Regex Tester</a><a href="/tools/cron-explainer.html">Cron Explainer</a></div>
+        </div>
+        <div class="footer-bottom"><p>&copy; 2026 OPS-BOX.net — Free IT utilities for professionals. | <a href="/about.html" style="color:inherit;text-decoration:underline;">About</a> · <a href="/contact.html" style="color:inherit;text-decoration:underline;">Contact</a> · <a href="/terms-of-service.html" style="color:inherit;text-decoration:underline;">Terms</a> · <a href="/privacy-policy.html" style="color:inherit;text-decoration:underline;">Privacy Policy</a></p></div>
+    </footer>
+
+    <div class="toast" id="toast">Copied to clipboard!</div>
+
+    <script src="../js/common.js?v=20261122"></script>
+    <script>
+        const API = '/api/pq-check';
+        const $ = id => document.getElementById(id);
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const PQ_KEX = ['X25519MLKEM768', 'SecP256r1MLKEM768', 'SecP384r1MLKEM1024', 'MLKEM768', 'MLKEM1024', 'X25519Kyber768Draft00'];
+        const VERDICTS = {
+            pq:            { cls: 'ok',   icon: '✔', title: 'Post-quantum ready', pill: 'PQ' },
+            cloudflare:    { cls: 'ok',   icon: '☁', title: 'Served by Cloudflare (post-quantum at the edge)', pill: 'PQ (Cloudflare)' },
+            'pq-partial':  { cls: 'warn', icon: '▲', title: 'PQ supported, but not chosen for browsers', pill: 'Partial' },
+            'legacy-kyber':{ cls: 'warn', icon: '▲', title: 'Only the obsolete Kyber draft', pill: 'Legacy' },
+            classical:     { cls: 'bad',  icon: '✖', title: 'Not post-quantum', pill: 'Classical' },
+            'no-tls13':    { cls: 'bad',  icon: '✖', title: 'No TLS 1.3', pill: 'No TLS 1.3' },
+            unreachable:   { cls: 'info', icon: '?', title: 'Could not connect', pill: 'Unreachable' },
+        };
+
+        function splitHost(raw, defPort) {
+            let h = String(raw || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '');
+            let port = defPort;
+            const m = h.match(/^([^:]+):(\d{1,5})$/);
+            if (m) { h = m[1]; port = m[2]; }
+            return { host: h, port: String(port) };
+        }
+
+        async function check(host, port) {
+            const r = await fetch(`${API}?host=${encodeURIComponent(host)}&port=${encodeURIComponent(port)}`);
+            const j = await r.json().catch(() => ({ error: 'Unexpected response from the checker (HTTP ' + r.status + ').' }));
+            return j;
+        }
+
+        function groupRow(name, g, reachable) {
+            let pill, note = '';
+            if (!g) return '';
+            if (g.accepted) pill = '<span class="pill ok">Accepted</span>';
+            else if (g.result === 'hrr') { pill = '<span class="pill bad">Not supported</span>'; note = 'Server asked for ' + esc(g.group || 'another group') + ' (HelloRetryRequest)'; }
+            else if (g.result === 'alert') { pill = '<span class="pill bad">Not supported</span>'; note = 'TLS alert: ' + esc(g.alert); }
+            else if (g.result === 'serverhello') { pill = '<span class="pill bad">Not supported</span>'; note = 'Server answered with ' + esc(g.tls || '') + ' ' + esc(g.group || ''); }
+            else if (g.result === 'skipped') { pill = '<span class="pill info">Skipped</span>'; }
+            else if (g.result === 'timeout' && reachable) { pill = '<span class="pill bad">Not supported</span>'; note = 'No reply in 6 s (some servers stay silent instead of sending an alert)'; }
+            else { pill = '<span class="pill info">No answer</span>'; note = esc(g.error || g.result); }
+            return `<tr><td><code>${esc(name)}</code></td><td>${pill}</td><td>${note}</td><td>${g.ms != null ? g.ms + ' ms' : ''}</td></tr>`;
+        }
+
+        function render(d) {
+            if (d.error) return `<div class="pq-verdict"><div class="pq-icon bad">✖</div><div><h2>Check failed</h2><p>${esc(d.error)}</p></div></div>`;
+            const v = VERDICTS[d.verdict] || VERDICTS.unreachable;
+            let html = `<div class="pq-verdict"><div class="pq-icon ${v.cls}">${v.icon}</div><div><h2>${esc(d.host)}:${esc(d.port)} — ${esc(v.title)}</h2><p>${esc(d.summary)}</p>`;
+            html += `<div class="pq-meta">Resolved: ${esc((d.ips || []).slice(0, 4).join(', '))}${(d.ips || []).length > 4 ? ' …' : ''} · Checked ${esc(new Date(d.checkedAt).toLocaleString())}</div>`;
+            if (d.source) html += `<div class="pq-meta">Source: <a href="${esc(d.source)}" target="_blank" rel="noopener">Cloudflare post-quantum documentation</a></div>`;
+            html += '</div></div>';
+            if (d.groups) {
+                const b = d.browserProbe || {};
+                html += '<div class="pq-scroll"><table class="pq-table"><thead><tr><th>Probe</th><th>Result</th><th>Detail</th><th>Time</th></tr></thead><tbody>';
+                html += `<tr><td><strong>Browser-style</strong><br><span style="color:var(--text-muted);font-size:0.78rem">offers X25519MLKEM768 + x25519</span></td><td>${b.group ? `<span class="pill ${b.group === 'X25519MLKEM768' ? 'ok' : 'bad'}">${esc(b.group)}</span>` : '<span class="pill info">No answer</span>'}</td><td>${esc(b.tls || b.alert || b.error || '')}</td><td>${b.ms != null ? b.ms + ' ms' : ''}</td></tr>`;
+                PQ_KEX.forEach(n => { html += groupRow(n, d.groups[n], d.verdict !== 'unreachable'); });
+                html += '</tbody></table></div>';
+            }
+            html += `<div class="pq-actions"><button type="button" class="btn btn-secondary btn-sm" onclick="copyShareLink()">Copy share link</button>${d.groups ? '<button type="button" class="btn btn-secondary btn-sm" id="copyJson">Copy JSON</button>' : ''}</div>`;
+            return html;
+        }
+
+        async function runCheck() {
+            const { host, port } = splitHost($('hostInput').value, $('portInput').value);
+            if (!host) { $('status').textContent = 'Enter a hostname.'; return; }
+            if ([...$('portInput').options].some(o => o.value === port)) $('portInput').value = port;
+            setToolParams({ host, port: port === '443' ? '' : port });
+            $('checkBtn').disabled = true;
+            $('status').textContent = `Probing ${host}:${port} with TLS 1.3 ClientHellos… (up to ~20 s if the host is slow)`;
+            $('result').innerHTML = '';
+            try {
+                const d = await check(host, port);
+                $('result').innerHTML = render(d);
+                $('status').textContent = '';
+                const cj = $('copyJson');
+                if (cj) cj.addEventListener('click', () => navigator.clipboard.writeText(JSON.stringify(d, null, 2)).then(() => showToast('JSON copied!')));
+            } catch (e) {
+                $('status').textContent = 'Network error: ' + e.message;
+            } finally {
+                $('checkBtn').disabled = false;
+            }
+        }
+
+        async function runBulk() {
+            const lines = $('bulkInput').value.split(/[\s,]+/).map(s => s.trim()).filter(Boolean).slice(0, 10);
+            if (!lines.length) return;
+            $('bulkBtn').disabled = true;
+            const rows = lines.map(l => ({ ...splitHost(l, '443'), d: null }));
+            const paint = () => {
+                $('bulkResult').innerHTML = '<div class="pq-scroll"><table class="pq-table"><thead><tr><th>Host</th><th>Verdict</th><th>Browser gets</th><th>PQ groups accepted</th></tr></thead><tbody>' +
+                    rows.map(r => {
+                        if (!r.d) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3" style="color:var(--text-muted)">checking…</td></tr>`;
+                        if (r.d.error) return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td colspan="3"><span class="pill bad">Error</span> ${esc(r.d.error)}</td></tr>`;
+                        const v = VERDICTS[r.d.verdict] || VERDICTS.unreachable;
+                        const acc = r.d.groups ? PQ_KEX.filter(n => r.d.groups[n] && r.d.groups[n].accepted).join(', ') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768 (per Cloudflare)' : '');
+                        const bg = r.d.browserProbe ? (r.d.browserProbe.group || '—') : (r.d.verdict === 'cloudflare' ? 'X25519MLKEM768' : '—');
+                        return `<tr><td><code>${esc(r.host)}:${esc(r.port)}</code></td><td><span class="pill ${v.cls}">${esc(v.pill)}</span></td><td><code>${esc(bg)}</code></td><td>${esc(acc || 'none')}</td></tr>`;
+                    }).join('') + '</tbody></table></div>';
+            };
+            paint();
+            for (const r of rows) {
+                try { r.d = await check(r.host, r.port); } catch (e) { r.d = { error: e.message }; }
+                paint();
+            }
+            $('bulkBtn').disabled = false;
+        }
+
+        // Your own browser: Cloudflare's trace endpoint on this site reports the key exchange your browser negotiated.
+        async function browserCheck() {
+            try {
+                const t = await (await fetch('/cdn-cgi/trace', { cache: 'no-store' })).text();
+                const kex = (t.match(/^kex=(.*)$/m) || [])[1];
+                const tls = (t.match(/^tls=(.*)$/m) || [])[1];
+                if (!kex) { $('browserKex').textContent = 'not available here'; return; }
+                const pq = /MLKEM|Kyber/i.test(kex);
+                $('browserKex').innerHTML = `<span class="pill ${pq ? 'ok' : 'warn'}">${esc(kex)}</span> ${pq ? 'Your connection to OPS-BOX is post-quantum.' : 'Your browser did not use a post-quantum key exchange with this site (' + esc(tls || '') + ').'}`;
+            } catch (e) {
+                $('browserKex').textContent = 'not available here (preview or blocked request)';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            $('pqForm').addEventListener('submit', e => { e.preventDefault(); runCheck(); });
+            $('bulkBtn').addEventListener('click', runBulk);
+            browserCheck();
+            const p = getToolParams();
+            if (p.port && [...$('portInput').options].some(o => o.value === p.port)) $('portInput').value = p.port;
+            if (p.host) { $('hostInput').value = p.host; runCheck(); }
+            else $('hostInput').value = 'www.google.com';
+        });
+    </script>
+    <script>
+        document.querySelectorAll('.faq-question').forEach(function(btn) {
+            btn.addEventListener('click', function() { btn.parentElement.classList.toggle('open'); });
+        });
+    </script>
+    <script src="/js/nav.js?v=20261122" defer></script>
+</body>
+</html>
